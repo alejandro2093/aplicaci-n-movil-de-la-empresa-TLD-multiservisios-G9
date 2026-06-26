@@ -1,0 +1,9 @@
+# Firebase cache
+.firebase/
+
+# Logs
+firebase-debug.log
+firebase-debug.*.log
+
+# Node modules
+node_modules/

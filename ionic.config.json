@@ -1,0 +1,7 @@
+{
+  "name": "App Hibrido",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "angular-standalone"
+}

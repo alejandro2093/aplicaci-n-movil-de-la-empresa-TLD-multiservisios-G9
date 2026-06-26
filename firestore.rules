@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwnUser(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function hasUserProfile() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function role() {
+      return hasUserProfile()
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role
+        : null;
+    }
+
+    function isAdmin() {
+      return role() == 'admin';
+    }
+
+    match /users/{userId} {
+      allow read: if isOwnUser(userId) || isAdmin();
+
+      // Registro publico: cada usuario solo crea su propio perfil como cliente.
+      allow create: if (isOwnUser(userId)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == 'client')
+        || (isAdmin()
+          && request.resource.data.uid == userId
+          && request.resource.data.role in ['client', 'admin', 'driver']
+          && (!request.resource.data.keys().hasAny(['availability'])
+            || request.resource.data.availability in ['available', 'busy']));
+
+      // El usuario puede actualizar sus datos personales, pero nunca rol ni uid.
+      allow update: if isAdmin()
+        || (isOwnUser(userId)
+          && request.resource.data.uid == resource.data.uid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'role', 'availability', 'createdAt']));
+
+      allow delete: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      // Solo clientes crean pedidos y siempre a nombre de su propio uid.
+      allow create: if signedIn()
+        && role() == 'client'
+        && request.resource.data.clientId == request.auth.uid
+        && request.resource.data.status == 'pending';
+
+      // Admin ve todo; cliente ve solo sus pedidos.
+      allow read: if isAdmin() || (signedIn() && resource.data.clientId == request.auth.uid);
+
+      // Cambios operativos (asignar repartidor, estado, eliminar) solo admin.
+      allow update, delete: if isAdmin();
+    }
+
+    match /supportMessages/{messageId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid;
+
+      // Admin ve todos los tickets; cliente solo los suyos.
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+  }
+}
