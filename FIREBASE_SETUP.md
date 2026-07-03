@@ -44,7 +44,7 @@ Colecciones usadas por la app:
 2. En Firestore, abre `users/{uid}`.
 3. Cambia `role` a `admin`.
 
-Luego, ese admin ya puede crear nuevos usuarios desde `Gestion de Usuarios` sin cerrar su propia sesion.
+Luego, ese admin ya puede crear nuevos usuarios desde `Gestion de Usuarios` sin cerrar su propia Sesión.
 
 Roles soportados:
 

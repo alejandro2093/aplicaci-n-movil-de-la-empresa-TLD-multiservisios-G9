@@ -23,6 +23,10 @@ service cloud.firestore {
       return role() == 'admin';
     }
 
+    function isDriver() {
+      return role() == 'driver';
+    }
+
     match /users/{userId} {
       allow read: if isOwnUser(userId) || isAdmin();
 
@@ -39,6 +43,10 @@ service cloud.firestore {
       // El usuario puede actualizar sus datos personales, pero nunca rol ni uid.
       allow update: if isAdmin()
         || (isOwnUser(userId)
+          && isDriver()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['availability'])
+          && request.resource.data.availability in ['available', 'busy'])
+        || (isOwnUser(userId)
           && request.resource.data.uid == resource.data.uid
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['uid', 'role', 'availability', 'createdAt']));
 
@@ -52,11 +60,19 @@ service cloud.firestore {
         && request.resource.data.clientId == request.auth.uid
         && request.resource.data.status == 'pending';
 
-      // Admin ve todo; cliente ve solo sus pedidos.
-      allow read: if isAdmin() || (signedIn() && resource.data.clientId == request.auth.uid);
+      // Admin ve todo; cliente ve los suyos; Delivery ve solo pedidos asignados a el.
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.clientId == request.auth.uid)
+        || (isDriver() && resource.data.assignedDriverId == request.auth.uid);
 
-      // Cambios operativos (asignar repartidor, estado, eliminar) solo admin.
-      allow update, delete: if isAdmin();
+      // Admin asigna y supervisa; Delivery solo actualiza estado de pedidos asignados.
+      allow update: if isAdmin()
+        || (isDriver()
+          && resource.data.assignedDriverId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          && request.resource.data.status in ['to_origin', 'to_destination', 'delivered', 'problem']);
+
+      allow delete: if isAdmin();
     }
 
     match /supportMessages/{messageId} {

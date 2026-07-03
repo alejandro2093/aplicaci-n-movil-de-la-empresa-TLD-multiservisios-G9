@@ -1,6 +1,6 @@
 # Publicar en Firebase Hosting (Ionic/Angular)
 
-## 1) Iniciar sesion
+## 1) Iniciar Sesión
 
 ```powershell
 npx firebase-tools login --no-localhost
